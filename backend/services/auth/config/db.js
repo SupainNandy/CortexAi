@@ -1,0 +1,12 @@
+import mongoose from "mongoose";
+
+const connectDB =async()=>{
+    try{
+        await mongoose.connect(process.env.MONGODB_URL)
+        console.log("Database connection successfuly done")
+    }catch(err){
+        console.log("Database connection error")
+    }
+}
+
+export default connectDB
