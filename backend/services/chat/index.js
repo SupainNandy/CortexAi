@@ -1,6 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
+import router from "./route/chat.routes.js";
 
 dotenv.config();
 
@@ -13,6 +14,8 @@ app.use(express.json());
 app.get("/", (req, res) => {
     res.json({ message: "Hello from chat server" });
 });
+
+app.use("/",router)
 
 app.listen(port, () => {
     console.log(`Chat started at ${port}`);
