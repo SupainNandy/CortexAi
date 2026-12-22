@@ -1,0 +1,64 @@
+import { StateGraph } from "@langchain/langgraph";
+import { agentState } from "./state";
+import { router } from "./router";
+import { chat } from "../agents/chat.agent.js";
+import { searchagent } from "../agents/searchagent.js";
+import { pdf } from "../agents/pdf.agent.js";
+import { ppt } from "../agents/ppt.agent.js";
+import { imageGen, vision } from "../agents/vision.agent.js";
+
+const workflow = new StateGraph(agentState)
+
+workflow.addNode("router",router)
+
+workflow.addNode("chat",chat)
+
+workflow.addNode("search",searchagent)
+
+workflow.addNode("pdf",pdf)
+
+workflow.addNode("ppt",ppt)
+
+workflow.addNode("vision",vision)
+
+
+//EDGES
+
+workflow.addEdge("__start__",router)
+workflow.addConditionalEdges("router",(state)=>{
+    switch (state.agent){
+        case "chat":
+            return chat
+        case "search":
+            return "search"
+
+        case "chat":
+            return "chat"
+
+        case "coding":
+            return "coding"
+
+        case "pdf":
+            return pdf
+
+        case ppt:
+            return "ppt"
+
+        case "vision":
+            return "vision"
+
+        default:
+            return "chat"
+    }
+},{
+    chat:"chat",
+    search:"search",
+    cosing:"coding",
+    pdf:"pdf",
+    ppt:"ppt",
+    vision:"vision"
+})
+
+
+
+
