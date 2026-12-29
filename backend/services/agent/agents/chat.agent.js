@@ -4,7 +4,7 @@ export const chat = async(state)=>{
 
     const llm = await getModel("chat")
     const sysPrompt = `
-    You ate CortexAi, you are a smartest ai
+    You are CortexAi, you are a smartest ai
     `
     const respone = await llm.invoke([
         {

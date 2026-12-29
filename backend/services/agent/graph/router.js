@@ -3,7 +3,7 @@ import { getModel } from "../config/llmModel.js"
 
 
 export const router = async (state)=>{
-    const llm = getModel("router")
+    const llm =await getModel("router")
 
     const prompt = `
 You are an intelligent AI Agent Router. Your responsibility is to analyze the user's input and select the most appropriate agent to handle the request.
