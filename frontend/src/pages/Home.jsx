@@ -317,10 +317,16 @@ const Home = () => {
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              {userData.avtar ? (
+              {userData.avatar || userData.avtar || userData.photoURL || auth.currentUser?.photoURL ? (
                 <img
-                  src={userData.avtar}
+                  src={
+                    userData.avatar ||
+                    userData.avtar ||
+                    userData.photoURL ||
+                    auth.currentUser?.photoURL
+                  }
                   alt={userData.name || 'User'}
+                  referrerPolicy="no-referrer"
                   className="h-8 w-8 rounded-full object-cover shrink-0"
                 />
               ) : (

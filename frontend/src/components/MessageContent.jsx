@@ -61,11 +61,15 @@ const GeneratedImage = ({ src, alt, dark }) => {
 
 const renderInline = (text, dark) => {
   const tokenRegex =
-    /(!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g
+    /(<br\s*\/?>|!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/gi
   const parts = text.split(tokenRegex)
 
   return parts.map((part, idx) => {
     if (!part) return null
+
+    if (/^<br\s*\/?>$/i.test(part)) {
+      return <br key={idx} />
+    }
 
     const imgMatch = part.match(/^!\[([^\]]*)\]\(([^)]+)\)$/)
     if (imgMatch) {
@@ -143,6 +147,7 @@ const MessageContent = ({ content, dark }) => {
         const lines = segment.split('\n')
         const elements = []
         let listItems = []
+        let tableRows = []
 
         const flushList = (key) => {
           if (listItems.length === 0) return
@@ -154,14 +159,95 @@ const MessageContent = ({ content, dark }) => {
           listItems = []
         }
 
+        const flushTable = (key) => {
+          if (tableRows.length === 0) return
+          const isSeparatorRow = (cells) =>
+            cells.every((c) => /^:?-+:?$/.test(c.trim()))
+
+          const hasHeader =
+            tableRows.length > 1 && isSeparatorRow(tableRows[1])
+          const headerCells = hasHeader ? tableRows[0] : null
+          const bodyRows = hasHeader
+            ? tableRows.slice(2)
+            : tableRows.filter((r) => !isSeparatorRow(r))
+
+          elements.push(
+            <div
+              key={`table-${key}`}
+              className={`my-3 overflow-x-auto rounded-xl border ${
+                dark ? 'border-neutral-700/80' : 'border-neutral-200'
+              }`}
+            >
+              <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                {headerCells && (
+                  <thead
+                    className={
+                      dark ? 'bg-neutral-800/80 text-neutral-100' : 'bg-neutral-200/70 text-neutral-900'
+                    }
+                  >
+                    <tr>
+                      {headerCells.map((cell, cIdx) => (
+                        <th
+                          key={cIdx}
+                          className={`border-b px-3 py-2 font-semibold ${
+                            dark ? 'border-neutral-700/80' : 'border-neutral-300'
+                          }`}
+                        >
+                          {renderInline(cell.trim(), dark)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                )}
+                <tbody>
+                  {bodyRows.map((row, rIdx) => (
+                    <tr
+                      key={rIdx}
+                      className={
+                        rIdx % 2 === 1
+                          ? dark
+                            ? 'bg-neutral-800/30'
+                            : 'bg-neutral-50'
+                          : ''
+                      }
+                    >
+                      {row.map((cell, cIdx) => (
+                        <td
+                          key={cIdx}
+                          className={`border-b px-3 py-2 align-top last:border-b-0 ${
+                            dark ? 'border-neutral-800 text-neutral-200' : 'border-neutral-200 text-neutral-800'
+                          }`}
+                        >
+                          {renderInline(cell.trim(), dark)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+          tableRows = []
+        }
+
         lines.forEach((line, lineIdx) => {
           const key = `${segIdx}-${lineIdx}`
           const trimmed = line.trim()
 
           if (!trimmed) {
             flushList(key)
+            flushTable(key)
             return
           }
+
+          if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+            flushList(key)
+            const cells = trimmed.slice(1, -1).split('|')
+            tableRows.push(cells)
+            return
+          }
+
+          flushTable(key)
 
           const headingMatch = trimmed.match(/^(#{1,3})\s+(.*)$/)
           if (headingMatch) {
@@ -216,6 +302,7 @@ const MessageContent = ({ content, dark }) => {
         })
 
         flushList(`${segIdx}-end`)
+        flushTable(`${segIdx}-end`)
         return <React.Fragment key={segIdx}>{elements}</React.Fragment>
       })}
     </div>
