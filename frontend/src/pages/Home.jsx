@@ -53,9 +53,12 @@ const Home = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [input, setInput] = useState('')
   const [selectedAgent, setSelectedAgent] = useState('auto')
+  const [attachedFile, setAttachedFile] = useState(null)
+  const [copiedId, setCopiedId] = useState(null)
 
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
+  const fileInputRef = useRef(null)
 
   const activeConversation =
     conversations.find((c) => c._id === activeConversationId) || null
@@ -113,10 +116,34 @@ const Home = () => {
     dispatch(deleteConversation(id))
   }
 
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      setAttachedFile({
+        name: file.name,
+        content: typeof reader.result === 'string' ? reader.result : '',
+      })
+    }
+    reader.readAsText(file)
+    e.target.value = ''
+  }
+
+  const handleCopyMessage = (id, text) => {
+    navigator.clipboard?.writeText(text)
+    setCopiedId(id)
+    setTimeout(() => setCopiedId(null), 1500)
+  }
+
   const handleSendMessage = async (promptText) => {
-    const text = (promptText ?? input).trim()
-    if (!text || sending) return
+    const rawText = (promptText ?? input).trim()
+    if ((!rawText && !attachedFile) || sending) return
+    const text = attachedFile
+      ? `${rawText || 'Analyze this file:'}\n\n[Attached File: ${attachedFile.name}]\n${attachedFile.content.slice(0, 12000)}`
+      : rawText
     setInput('')
+    setAttachedFile(null)
     dispatch(
       sendAgentMessage({
         prompt: text,
@@ -445,45 +472,77 @@ const Home = () => {
               messages.map((msg) => (
                 <div
                   key={msg._id}
-                  className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                  className={`group flex flex-col ${
+                    msg.role === 'user' ? 'items-end' : 'items-start'
+                  }`}
                 >
-                    <div
-                      className={`max-w-[92%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed whitespace-pre-wrap transition-all duration-300 ${
-                        msg.role === 'user'
-                          ? dark
-                            ? 'bg-neutral-800 text-white'
-                            : 'bg-neutral-900 text-white'
+                  <div
+                    className={`max-w-[92%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed whitespace-pre-wrap transition-all duration-300 ${
+                      msg.role === 'user'
+                        ? dark
+                          ? 'bg-neutral-800 text-white'
+                          : 'bg-neutral-900 text-white'
+                        : dark
+                          ? 'bg-neutral-900 border border-neutral-800 text-neutral-200'
+                          : 'bg-neutral-100 text-neutral-900'
+                    }`}
+                  >
+                    {msg.role === 'assistant' && (msg.agent || msg.model) && (
+                      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium">
+                        {msg.agent && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 capitalize ${
+                              dark
+                                ? 'bg-neutral-800 text-neutral-200'
+                                : 'bg-neutral-200 text-neutral-800'
+                            }`}
+                          >
+                            {msg.agent}
+                          </span>
+                        )}
+                        {msg.model && (
+                          <span className={dark ? 'text-neutral-400' : 'text-neutral-500'}>
+                            {msg.model}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {msg.role === 'assistant' ? (
+                      <MessageContent content={msg.content} dark={dark} />
+                    ) : (
+                      msg.content
+                    )}
+                  </div>
+                  <div
+                    className={`mt-1 flex items-center gap-1 px-1 transition-opacity duration-150 ${
+                      msg.role === 'user'
+                        ? 'opacity-0 group-hover:opacity-100'
+                        : 'opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleCopyMessage(msg._id, msg.content)}
+                      title={copiedId === msg._id ? 'Copied' : 'Copy'}
+                      className={`inline-flex items-center gap-1 rounded-md p-1.5 transition cursor-pointer ${
+                        copiedId === msg._id
+                          ? 'text-emerald-400'
                           : dark
-                            ? 'bg-neutral-900 border border-neutral-800 text-neutral-200'
-                            : 'bg-neutral-100 text-neutral-900'
+                            ? 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200'
+                            : 'text-neutral-400 hover:bg-neutral-200 hover:text-neutral-700'
                       }`}
                     >
-                      {msg.role === 'assistant' && (msg.agent || msg.model) && (
-                        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium">
-                          {msg.agent && (
-                            <span
-                              className={`rounded-full px-2 py-0.5 capitalize ${
-                                dark
-                                  ? 'bg-neutral-800 text-neutral-200'
-                                  : 'bg-neutral-200 text-neutral-800'
-                              }`}
-                            >
-                              {msg.agent}
-                            </span>
-                          )}
-                          {msg.model && (
-                            <span className={dark ? 'text-neutral-400' : 'text-neutral-500'}>
-                              {msg.model}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {msg.role === 'assistant' ? (
-                        <MessageContent content={msg.content} dark={dark} />
+                      {copiedId === msg._id ? (
+                        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
                       ) : (
-                        msg.content
+                        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
                       )}
-                    </div>
+                    </button>
+                  </div>
                 </div>
               ))
             )}
@@ -568,7 +627,48 @@ const Home = () => {
                 )
               })}
             </div>
+            {attachedFile && (
+              <div className="mb-2 flex items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs ${
+                    dark
+                      ? 'border-neutral-700 bg-neutral-800 text-neutral-200'
+                      : 'border-neutral-300 bg-neutral-100 text-neutral-800'
+                  }`}
+                >
+                  <span className="max-w-[200px] truncate">{attachedFile.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setAttachedFile(null)}
+                    className="text-neutral-400 hover:text-red-400 cursor-pointer"
+                    title="Remove file"
+                  >
+                    ×
+                  </button>
+                </span>
+              </div>
+            )}
             <div className="flex items-end gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                title="Upload file"
+                className={`shrink-0 rounded-xl p-2 transition cursor-pointer ${
+                  dark
+                    ? 'text-neutral-400 hover:bg-neutral-800 hover:text-white'
+                    : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900'
+                }`}
+              >
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                </svg>
+              </button>
               <textarea
                 ref={inputRef}
                 rows={1}
@@ -584,7 +684,7 @@ const Home = () => {
               />
               <button
                 onClick={() => handleSendMessage()}
-                disabled={!input.trim() || sending}
+                disabled={(!input.trim() && !attachedFile) || sending}
                 title="Send message"
                 className={`shrink-0 rounded-xl p-2 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
                   dark
