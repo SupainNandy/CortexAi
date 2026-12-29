@@ -4,6 +4,7 @@ import {
   updateCoversation,
   saveMessage,
   getMessage,
+  deleteConversation,
 } from "../contoller/chat.controller.js";
 import express from "express";
 
@@ -14,5 +15,6 @@ router.get("/get-conversation", getConversation);
 router.put("/update-conversation", updateCoversation);
 router.post("/save-message", saveMessage);
 router.get("/get-message/:conversationId", getMessage);
+router.delete("/delete-conversation/:conversationId", deleteConversation);
 
 export default router;

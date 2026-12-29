@@ -78,6 +78,19 @@ export const getMessage=async(req,res)=>{
         return res.status(200).json(message)
 
     }catch(err){
-        return res.status(500).json*{message:"Get message error"}
+        return res.status(500).json({message:"Get message error"})
+    }
+}
+
+// Delete conversation and its messages
+export const deleteConversation=async(req,res)=>{
+    try{
+        const { conversationId } = req.params
+        await Message.deleteMany({ conversationId })
+        await Conversation.findByIdAndDelete(conversationId)
+        return res.status(200).json({ message: "Conversation deleted" })
+    }catch(err){
+        console.log(err)
+        return res.status(500).json({ message: "Delete conversation error" })
     }
 }
