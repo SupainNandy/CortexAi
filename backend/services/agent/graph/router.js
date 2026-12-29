@@ -2,8 +2,21 @@
 import { getModel } from "../config/llmModel.js"
 
 
-export const router = async (state)=>{
-    const llm =await getModel("router")
+const VALID_AGENTS = new Set(["chat", "search", "coding", "pdf", "ppt", "vision"]);
+
+export const router = async (state) => {
+    const requestedAgent = state.agent?.trim?.().toLowerCase();
+    if (requestedAgent && requestedAgent !== "auto") {
+        const mappedAgent = requestedAgent === "image" ? "vision" : requestedAgent;
+        if (VALID_AGENTS.has(mappedAgent)) {
+            return {
+                ...state,
+                agent: mappedAgent,
+            };
+        }
+    }
+
+    const llm = await getModel("router")
 
     const prompt = `
 You are an intelligent AI Agent Router. Your responsibility is to analyze the user's input and select the most appropriate agent to handle the request.
@@ -56,7 +69,7 @@ ROUTING RULES:
 - If a request requires current or real-time information from the internet, select search.
 - If the user asks to analyze an uploaded PDF, select pdf.
 - If the user asks to create a presentation, select ppt.
-- If the user asks to generate or edit an image, select image.
+- If the user asks to generate or edit an image, select vision.
 - For general questions, explanations, learning, and conversations, select chat.
 - Never select multiple agents.
 - Never provide explanations, reasoning, or additional text.
@@ -76,12 +89,13 @@ Do not return punctuation, markdown, JSON, or explanations.
 
 user Query: ${state.prompt}
 `
-const response = await llm.invoke(prompt)
-console.log(response)
-return {
-    ...state,
-    agent:response.content.trim().toLowerCase()
-}
+    const response = await llm.invoke(prompt)
+    const selected = response.content.trim().toLowerCase()
+    const mapped = selected === "image" ? "vision" : selected
+    return {
+        ...state,
+        agent: VALID_AGENTS.has(mapped) ? mapped : "chat"
+    }
 
 
 }

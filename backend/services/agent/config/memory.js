@@ -1,48 +1,39 @@
-import { messageToGroqRole } from "@langchain/groq"
 import redis from "../../../shared/redis/redis.js"
-import { getMessage } from "../../chat/contoller/chat.controller.js"
+import { getMessages } from "../utils/getMessages.js"
 
-export const getMemory=async(conversationId)=>{
-    try{
+export const getMemory = async (conversationId) => {
+    try {
         const key = `messages-${conversationId}`
 
-        
-
         const cached = await redis.get(key)
-        if (!cached){
+        if (cached) {
             return JSON.parse(cached)
         }
 
-        const messages = await getMessage(conversationId)
-        await redis.set(key,JSON.stringify(messages),"EX",24*60*60)
+        const messages = await getMessages(conversationId)
+        await redis.set(key, JSON.stringify(messages), "EX", 24 * 60 * 60)
 
         return messages
-
-
-
-    }catch(err){
+    } catch (err) {
         console.log(err)
-        return res.status(500).json("Internal server error in memory")
+        return []
     }
 }
 
-
-export const addMessage=async(conversationId,role,content)=>{
-
-    try{
+export const addMessage = async (conversationId, role, content) => {
+    try {
         const key = `messages-${conversationId}`
         const rawMessages = await redis.get(key)
 
-        const messages =rawMessages ? JSON.parse(rawMessages):[]
-        messages.push(role,content)
+        const messages = rawMessages ? JSON.parse(rawMessages) : []
+        messages.push({ role, content })
 
-        if (messages.length > 20){
+        if (messages.length > 20) {
             messages.shift()
         }
 
-        await redis.set(key,JSON.stringify(messages))
-
-    }catch(err){
+        await redis.set(key, JSON.stringify(messages), "EX", 24 * 60 * 60)
+    } catch (err) {
         console.log(err)
     }
 }

@@ -67,7 +67,7 @@ export const deleteConversation = createAsyncThunk(
 // Send a prompt to the agent (auto-creates a conversation if needed)
 export const sendAgentMessage = createAsyncThunk(
   "conversation/sendAgentMessage",
-  async ({ prompt, conversationId }, { dispatch, getState, rejectWithValue }) => {
+  async ({ prompt, conversationId, agent = "auto" }, { dispatch, getState, rejectWithValue }) => {
     try {
       let targetId = conversationId;
 
@@ -98,11 +98,18 @@ export const sendAgentMessage = createAsyncThunk(
             title: shortTitle,
           })
         );
+        api
+          .put(API_ENDPOINTS.CHAT.UPDATE_CONVERSATION, {
+            conversationId: targetId,
+            title: shortTitle,
+          })
+          .catch(() => {});
       }
 
       const { data: aiReply } = await api.post(API_ENDPOINTS.AGENT.CHAT, {
         prompt,
         conversationId: targetId,
+        agent,
       });
 
       return {
@@ -113,6 +120,8 @@ export const sendAgentMessage = createAsyncThunk(
           typeof aiReply === "string"
             ? aiReply
             : aiReply?.aiResponse || JSON.stringify(aiReply),
+        agent: typeof aiReply === "object" ? aiReply?.agent : undefined,
+        model: typeof aiReply === "object" ? aiReply?.model : undefined,
       };
     } catch (err) {
       return rejectWithValue(

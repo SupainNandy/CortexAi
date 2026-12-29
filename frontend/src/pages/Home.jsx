@@ -14,6 +14,17 @@ import {
   setActiveConversationId,
   resetConversations,
 } from '../redux/conversation.slice'
+import MessageContent from '../components/MessageContent'
+
+const AGENT_OPTIONS = [
+  { id: 'auto', label: 'Auto', model: 'Router: openai/gpt-oss-120b' },
+  { id: 'chat', label: 'Chat', model: 'Groq · openai/gpt-oss-120b' },
+  { id: 'coding', label: 'Coding', model: 'Gemini · gemini-4-hydrogen' },
+  { id: 'pdf', label: 'PDF', model: 'Groq · openai/gpt-oss-120b' },
+  { id: 'ppt', label: 'PPT', model: 'Groq · openai/gpt-oss-120b' },
+  { id: 'search', label: 'Search', model: 'Tavily + openai/gpt-oss-120b' },
+  { id: 'image', label: 'Image', model: 'Pollinations.ai · Flux (Free)' },
+]
 
 const STARTER_PROMPTS = [
   'Explain how LangGraph routing works',
@@ -41,6 +52,7 @@ const Home = () => {
   const [dark, setDark] = useState(true)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [input, setInput] = useState('')
+  const [selectedAgent, setSelectedAgent] = useState('auto')
 
   const messagesEndRef = useRef(null)
   const inputRef = useRef(null)
@@ -105,7 +117,13 @@ const Home = () => {
     const text = (promptText ?? input).trim()
     if (!text || sending) return
     setInput('')
-    dispatch(sendAgentMessage({ prompt: text, conversationId: activeConversationId }))
+    dispatch(
+      sendAgentMessage({
+        prompt: text,
+        conversationId: activeConversationId,
+        agent: selectedAgent,
+      })
+    )
   }
 
   const handleKeyDown = (e) => {
@@ -380,8 +398,8 @@ const Home = () => {
         </header>
 
         {/* Messages Area */}
-        <div className="flex-1 overflow-y-auto px-4 py-6">
-          <div className="mx-auto max-w-3xl space-y-5">
+        <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+          <div className="mx-auto max-w-5xl space-y-5">
             {convError && (
               <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-400">
                 {convError}
@@ -423,34 +441,87 @@ const Home = () => {
                   key={msg._id}
                   className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
-                  <div
-                    className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
-                      msg.role === 'user'
-                        ? dark
-                          ? 'bg-neutral-800 text-white'
-                          : 'bg-neutral-900 text-white'
-                        : dark
-                          ? 'bg-neutral-900 border border-neutral-800 text-neutral-200'
-                          : 'bg-neutral-100 text-neutral-900'
-                    }`}
-                  >
-                    {msg.content}
-                  </div>
+                    <div
+                      className={`max-w-[92%] rounded-2xl px-5 py-3.5 text-sm leading-relaxed whitespace-pre-wrap transition-all duration-300 ${
+                        msg.role === 'user'
+                          ? dark
+                            ? 'bg-neutral-800 text-white'
+                            : 'bg-neutral-900 text-white'
+                          : dark
+                            ? 'bg-neutral-900 border border-neutral-800 text-neutral-200'
+                            : 'bg-neutral-100 text-neutral-900'
+                      }`}
+                    >
+                      {msg.role === 'assistant' && (msg.agent || msg.model) && (
+                        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium">
+                          {msg.agent && (
+                            <span
+                              className={`rounded-full px-2 py-0.5 capitalize ${
+                                dark
+                                  ? 'bg-neutral-800 text-neutral-200'
+                                  : 'bg-neutral-200 text-neutral-800'
+                              }`}
+                            >
+                              {msg.agent}
+                            </span>
+                          )}
+                          {msg.model && (
+                            <span className={dark ? 'text-neutral-400' : 'text-neutral-500'}>
+                              {msg.model}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {msg.role === 'assistant' ? (
+                        <MessageContent content={msg.content} dark={dark} />
+                      ) : (
+                        msg.content
+                      )}
+                    </div>
                 </div>
               ))
             )}
 
             {sending && (
               <div className="flex justify-start">
-                <div
-                  className={`rounded-2xl px-4 py-2.5 text-sm ${
-                    dark
-                      ? 'bg-neutral-900 border border-neutral-800 text-neutral-400'
-                      : 'bg-neutral-100 text-neutral-500'
-                  }`}
-                >
-                  Thinking...
-                </div>
+                {selectedAgent === 'image' ? (
+                  <div
+                    className={`w-full max-w-sm rounded-2xl border p-4 space-y-3 ${
+                      dark
+                        ? 'border-neutral-800 bg-neutral-900'
+                        : 'border-neutral-200 bg-neutral-100'
+                    }`}
+                  >
+                    <div
+                      className={`h-56 w-full rounded-xl animate-pulse ${
+                        dark
+                          ? 'bg-gradient-to-br from-neutral-800 via-neutral-700/60 to-neutral-800'
+                          : 'bg-gradient-to-br from-neutral-200 via-neutral-300/70 to-neutral-200'
+                      }`}
+                    />
+                    <div className={`flex items-center gap-2 text-xs font-medium ${dark ? 'text-neutral-400' : 'text-neutral-600'}`}>
+                      <span className="h-2 w-2 rounded-full bg-sky-500 animate-ping" />
+                      Generating image...
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${
+                      dark
+                        ? 'border-neutral-800 bg-neutral-900 text-neutral-300'
+                        : 'border-neutral-200 bg-neutral-100 text-neutral-600'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-sky-400 animate-bounce [animation-delay:-0.3s]" />
+                      <span className="h-2 w-2 rounded-full bg-sky-400 animate-bounce [animation-delay:-0.15s]" />
+                      <span className="h-2 w-2 rounded-full bg-sky-400 animate-bounce" />
+                    </div>
+                    <span className="text-xs font-medium tracking-wide">
+                      Generating response...
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -459,37 +530,67 @@ const Home = () => {
         </div>
 
         {/* Chat Input Bar */}
-        <div className="px-4 pb-5 pt-2">
+        <div className="px-4 pb-5 pt-2 sm:px-6">
           <div
-            className={`mx-auto max-w-3xl flex items-end gap-2 rounded-2xl border px-3 py-2 transition ${
+            className={`mx-auto max-w-5xl rounded-2xl border px-4 py-3 transition ${
               dark
                 ? 'border-neutral-800 bg-neutral-900 focus-within:border-neutral-700'
                 : 'border-neutral-300 bg-white focus-within:border-neutral-400 shadow-xs'
             }`}
           >
-            <textarea
-              ref={inputRef}
-              rows={1}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Message CortexAi..."
-              className="flex-1 resize-none bg-transparent py-1.5 text-sm outline-none max-h-36 placeholder:text-neutral-500"
-            />
-            <button
-              onClick={() => handleSendMessage()}
-              disabled={!input.trim() || sending}
-              title="Send message"
-              className={`shrink-0 rounded-xl p-2 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
-                dark
-                  ? 'bg-white text-neutral-900 hover:bg-neutral-200'
-                  : 'bg-neutral-900 text-white hover:bg-neutral-700'
-              }`}
-            >
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 5l7 7-7 7" />
-              </svg>
-            </button>
+            <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+              {AGENT_OPTIONS.map((option) => {
+                const isActive = selectedAgent === option.id
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setSelectedAgent(option.id)}
+                    title={`Model: ${option.model}`}
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition cursor-pointer ${
+                      isActive
+                        ? dark
+                          ? 'border-white bg-white text-neutral-900'
+                          : 'border-neutral-900 bg-neutral-900 text-white'
+                        : dark
+                          ? 'border-neutral-700 bg-neutral-800/70 text-neutral-300 hover:bg-neutral-700 hover:text-white'
+                          : 'border-neutral-200 bg-neutral-100 text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex items-end gap-2">
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={
+                  selectedAgent === 'auto'
+                    ? 'Message CortexAi...'
+                    : `Message ${AGENT_OPTIONS.find((a) => a.id === selectedAgent)?.label} agent...`
+                }
+                className="flex-1 resize-none bg-transparent py-1.5 text-sm outline-none max-h-36 placeholder:text-neutral-500"
+              />
+              <button
+                onClick={() => handleSendMessage()}
+                disabled={!input.trim() || sending}
+                title="Send message"
+                className={`shrink-0 rounded-xl p-2 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+                  dark
+                    ? 'bg-white text-neutral-900 hover:bg-neutral-200'
+                    : 'bg-neutral-900 text-white hover:bg-neutral-700'
+                }`}
+              >
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14M13 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
           </div>
           <p className={`mt-2 text-center text-[11px] ${dark ? 'text-neutral-600' : 'text-neutral-400'}`}>
             Press Enter to send, Shift + Enter for new line

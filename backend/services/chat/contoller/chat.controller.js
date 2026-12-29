@@ -1,5 +1,6 @@
 import Conversation from "../models/conversation.model.js"
 import Message from "../models/message.model.js"
+import redis from "../../../shared/redis/redis.js"
 export const createConversation=async(req,res)=>{
     try{
         const userId = req.headers["x-user-id"]
@@ -37,9 +38,11 @@ export const updateCoversation=async(req,res)=>{
     try{
         const {conversationId,title} = req.body
 
-        const conversation = await Conversation.findByAndUpdate(id,{
-            title
-        })
+        const conversation = await Conversation.findByIdAndUpdate(
+            conversationId,
+            { title },
+            { new: true }
+        )
 
         return res.status(200).json(conversation)
 
@@ -88,6 +91,7 @@ export const deleteConversation=async(req,res)=>{
         const { conversationId } = req.params
         await Message.deleteMany({ conversationId })
         await Conversation.findByIdAndDelete(conversationId)
+        await redis.del(`messages-${conversationId}`)
         return res.status(200).json({ message: "Conversation deleted" })
     }catch(err){
         console.log(err)
